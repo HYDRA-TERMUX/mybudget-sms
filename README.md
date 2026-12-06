@@ -6,7 +6,7 @@ A free, ad-free budget tracker for Android that reads your bank SMS alerts and t
 
 ## Features
 
-- **Auto-tracking:** debit and credit SMS from banks, UPI and cards become entries, with merchant, amount, account digits and payment type.
+- **Auto-tracking:** only money you spend (debit SMS from banks, UPI and cards) becomes an entry, with merchant, amount, account digits and payment type. Credits, refunds, loan offers and other spam are ignored, so you enter your salary yourself.
 - **Safety net:** the inbox is re-scanned every minute while the app is open, and anything that looks like money but cannot be read is shown under "Messages to check".
 - **Budgets and salary plan:** category budgets, a savings target, safe-to-spend per day and alerts at 80% and 100%.
 - **Bills and goals:** monthly or one-time bills with reminders, plus savings goals.
