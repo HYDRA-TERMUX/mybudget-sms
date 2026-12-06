@@ -132,15 +132,32 @@ public final class Parser {
         String t = clean(raw == null ? "" : raw);
         if (t.length() < 15) return false;
         if (!isPayment(t)) return false;
-        boolean amount = findAmount(t) != null || FOREIGN.matcher(t).find();
-        if (!amount) return false;
-        boolean dir = DEBIT_KW.matcher(t).find() || CREDIT_KW.matcher(t).find();
-        if (!dir) return false;
+        double[] am = findAmount(t);
+        if (am == null && !FOREIGN.matcher(t).find()) return false;
+        if (!DEBIT_KW.matcher(t).find()) return false;
+        if (am != null) {
+            Boolean inc = direction(t, (int) am[1]);
+            if (inc != null && inc.booleanValue()) return false;
+        }
         if (PROMO.matcher(t).find() && !STRONG_ID.matcher(t).find()) return false;
         if (sender != null && PHONE_SENDER.matcher(sender.trim()).matches() && !STRONG_ID.matcher(t).find()) return false;
         return EVIDENCE.matcher(t).find();
     }
 
+    /** TRUE = money came in, FALSE = money went out, null = cannot tell. */
+    private static Boolean direction(String t, int pos) {
+        int dd = nearest(DEBIT_KW, t, pos, false);
+        int cd = nearest(CREDIT_KW, t, pos, true);
+        if (dd < 0 && cd < 0) {
+            if (Pattern.compile("\\b(txn|transaction|purchase|payment|pos|atm|emi|mandate|card|using|used)\\b", CI).matcher(t).find()) return Boolean.FALSE;
+            return null;
+        }
+        if (dd < 0) return Boolean.TRUE;
+        if (cd < 0) return Boolean.FALSE;
+        return cd < dd;
+    }
+
+    /** Only money that LEAVES the account is tracked. Credits, refunds and loan spam are ignored. */
     public static Tx parse(String raw, String sender) {
         if (raw == null) return null;
         String t = clean(raw);
@@ -151,16 +168,9 @@ public final class Parser {
         if (PROMO.matcher(t).find() && !STRONG_ID.matcher(t).find()) return null;
         if (sender != null && PHONE_SENDER.matcher(sender.trim()).matches() && !STRONG_ID.matcher(t).find()) return null;
 
-        int pos = (int) a[1];
-        int dd = nearest(DEBIT_KW, t, pos, false);
-        int cd = nearest(CREDIT_KW, t, pos, true);
-        boolean income;
-        if (dd < 0 && cd < 0) {
-            if (Pattern.compile("\\b(txn|transaction|purchase|payment|pos|atm|emi|mandate|card|using|used)\\b", CI).matcher(t).find()) income = false;
-            else return null;
-        } else if (dd < 0) income = true;
-        else if (cd < 0) income = false;
-        else income = cd < dd;
+        Boolean inc = direction(t, (int) a[1]);
+        if (inc == null || inc.booleanValue()) return null;
+        boolean income = false;
 
         Tx x = new Tx();
         x.amt = a[0];
