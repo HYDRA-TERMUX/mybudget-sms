@@ -1,0 +1,61 @@
+name: Build APK
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the uploaded zip into the repository
+        if: github.ref_type == 'branch'
+        run: |
+          if [ ! -f app/build.gradle ]; then
+            z=$(ls *.zip 2>/dev/null | head -1)
+            if [ -z "$z" ]; then echo "No project and no zip found"; exit 1; fi
+            unzip -oq "$z" -x ".github/*"
+            d=$(find . -maxdepth 2 -name settings.gradle -printf '%h\n' | head -1)
+            if [ -n "$d" ] && [ "$d" != "." ]; then
+              cp -r "$d"/. . ; rm -rf "$d"
+            fi
+            rm -f "$z"
+            git config user.name "github-actions"
+            git config user.email "actions@users.noreply.github.com"
+            git add -A
+            git reset -q .github 2>/dev/null || true
+            git commit -m "Add project files" || true
+            git push || true
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+      - name: Prepare signing key (if secrets are set)
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          fi
+      - name: Build
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: gradle --no-daemon assembleRelease
+      - run: cp app/build/outputs/apk/release/app-release.apk MyBudget-SMS.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyBudget-SMS
+          path: MyBudget-SMS.apk
+      - name: Publish release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: MyBudget-SMS.apk
