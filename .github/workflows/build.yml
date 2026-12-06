@@ -49,13 +49,21 @@ jobs:
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle --no-daemon assembleRelease
-      - run: cp app/build/outputs/apk/release/app-release.apk MyBudget-SMS.apk
+      - name: Name the APK and write its checksum
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk MyBudget-SMS.apk
+          sha256sum MyBudget-SMS.apk > MyBudget-SMS.apk.sha256
+          cat MyBudget-SMS.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: MyBudget-SMS
-          path: MyBudget-SMS.apk
+          path: |
+            MyBudget-SMS.apk
+            MyBudget-SMS.apk.sha256
       - name: Publish release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: MyBudget-SMS.apk
+          files: |
+            MyBudget-SMS.apk
+            MyBudget-SMS.apk.sha256
